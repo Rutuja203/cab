@@ -47,3 +47,6 @@ management:
     web:
       exposure:
         include: health,info,gateway
+
+jwt:
+  secret: Y2FiYm9va2luZ3NlY3JldGtleWZvcmp3dHRva2VuZ2VuZXJhdGlvbjIwMjQ=

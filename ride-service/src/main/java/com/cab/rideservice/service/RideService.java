@@ -16,6 +16,7 @@ public class RideService {
 
     private final RideRepository rideRepository;
     private final CabClient cabClient;
+    private final org.springframework.kafka.core.KafkaTemplate<String, com.cab.rideservice.event.RideEvent> kafkaTemplate;
 
     private static final double BASE_FARE = 50.0;
     private static final double RATE_PER_KM = 12.0;
@@ -40,7 +41,9 @@ public class RideService {
                 .fare(Math.round(fare * 100.0) / 100.0)
                 .build();
 
-        return rideRepository.save(ride);
+        Ride savedRide = rideRepository.save(ride);
+        publishEvent(savedRide);
+        return savedRide;
     }
 
     public Ride acceptRide(Long rideId, Long driverId, Long cabId) {
@@ -58,7 +61,9 @@ public class RideService {
         // Mark cab as unavailable
         cabClient.updateCabStatus(cabId, false);
 
-        return rideRepository.save(ride);
+        Ride savedRide = rideRepository.save(ride);
+        publishEvent(savedRide);
+        return savedRide;
     }
 
     public Ride updateStatus(Long rideId, Ride.RideStatus status) {
@@ -85,7 +90,25 @@ public class RideService {
             ride.setCabId(null);
         }
 
-        return rideRepository.save(ride);
+        Ride savedRide = rideRepository.save(ride);
+        publishEvent(savedRide);
+        return savedRide;
+    }
+
+    private void publishEvent(Ride ride) {
+        com.cab.rideservice.event.RideEvent event = com.cab.rideservice.event.RideEvent.builder()
+                .rideId(ride.getId())
+                .customerId(ride.getCustomerId())
+                .driverId(ride.getDriverId())
+                .cabId(ride.getCabId())
+                .status(ride.getStatus().name())
+                .fare(ride.getFare())
+                .distance(ride.getDistance())
+                .pickupAddress(ride.getPickupAddress())
+                .dropAddress(ride.getDropAddress())
+                .build();
+        
+        kafkaTemplate.send("ride-events", event);
     }
 
     public List<Ride> getPendingRides() {
